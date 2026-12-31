@@ -60,7 +60,7 @@ def test_hydrology_modes_inspection_and_sidebar_fit_after_resizing(display, monk
         assert viewer.selected == (x, y)
         assert viewer.panel_area.contains(viewer.regenerate_button)
         rect = viewer.map_rect()
-        assert rect.width == pytest.approx(rect.height * config.width / config.height, abs=1.5)
+        assert rect.width == pytest.approx(rect.height * config.space.width / config.space.height, abs=1.5)
         for number, (mode, button) in enumerate(viewer.mode_buttons.items()):
             viewer.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1 + number))
             assert viewer.mode is mode

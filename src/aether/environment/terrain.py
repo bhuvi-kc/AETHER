@@ -1,4 +1,4 @@
-"""Seeded terrain generation over a rectangular, unit-spaced grid."""
+"""Seeded normalized elevation and physical slopes on a rectangular grid."""
 
 from dataclasses import dataclass
 
@@ -65,7 +65,7 @@ def generate_terrain(config: WorldConfig) -> Terrain:
     if span > 0:
         elevation /= span
 
-    dy, dx = np.gradient(elevation)
+    dy, dx = np.gradient(elevation, *config.space.grid_spacing(elevation.shape))
     slope = np.hypot(dx, dy)
     water = elevation <= config.sea_level
     return Terrain(elevation=elevation, slope=slope, land=~water, water=water)

@@ -103,10 +103,10 @@ def test_generated_network_conserves_runoff_and_labels_outlets(seed, sea_level, 
     receivers = downstream[donors]
     runoff = water.accumulation.ravel()
     watershed = water.watershed.ravel()
-    expected = (~water.ocean).astype(np.int64).ravel()
+    expected = water.local_runoff.copy().ravel()
     np.add.at(expected, receivers, runoff[donors])
-    np.testing.assert_array_equal(runoff, expected)
-    assert runoff[~donors].sum() == (~water.ocean).sum()
+    np.testing.assert_allclose(runoff, expected)
+    assert runoff[~donors].sum() == pytest.approx(water.local_runoff.sum())
     np.testing.assert_array_equal(watershed[donors], watershed[receivers])
     np.testing.assert_array_equal(watershed[~donors], np.flatnonzero(~donors) + 1)
     level = water.conditioned_elevation.ravel()

@@ -32,6 +32,8 @@ class Hydrology:
     soil_moisture: NDArray[np.float64]
     channel_threshold: float
     local_runoff: NDArray
+    flow_order: NDArray[np.intp]
+    channel: NDArray[np.bool_]
 
 
 def _perimeter(shape: tuple[int, int]) -> NDArray[np.bool_]:
@@ -83,7 +85,7 @@ def _neighbors(dy: int, dx: int) -> tuple[tuple[slice, slice], tuple[slice, slic
     return (y, x), (other_y, other_x)
 
 
-def _drainage(surface: NDArray, ocean: NDArray, edge: NDArray) -> NDArray:
+def _drainage(surface: NDArray, ocean: NDArray, edge: NDArray, spacing: tuple[float, float]) -> NDArray:
     """Use the steepest downhill D8 step, then route flats toward their nearest exit."""
     height, width = surface.shape
     indices = np.arange(surface.size).reshape(surface.shape)
@@ -91,7 +93,7 @@ def _drainage(surface: NDArray, ocean: NDArray, edge: NDArray) -> NDArray:
     best = np.zeros_like(surface)
     for dy, dx in D8:
         source, target = _neighbors(dy, dx)
-        slope = (surface[source] - surface[target]) / hypot(dy, dx)
+        slope = (surface[source] - surface[target]) / hypot(dy * spacing[0], dx * spacing[1])
         steeper = (slope > best[source]) & ~ocean[source]
         best[source][steeper] = slope[steeper]
         downstream[source][steeper] = indices[target][steeper]
@@ -127,7 +129,7 @@ def _drainage(surface: NDArray, ocean: NDArray, edge: NDArray) -> NDArray:
     return downstream
 
 
-def _accumulate(downstream: NDArray, local_runoff: NDArray) -> tuple[NDArray, NDArray]:
+def _accumulate(downstream: NDArray, local_runoff: NDArray) -> tuple[NDArray, NDArray, NDArray]:
     """Topological runoff sum followed by a reverse pass that inherits outlet IDs."""
     receivers = downstream.ravel().tolist()
     counts = np.bincount(downstream[downstream >= 0], minlength=downstream.size).tolist()
@@ -151,7 +153,7 @@ def _accumulate(downstream: NDArray, local_runoff: NDArray) -> tuple[NDArray, ND
         watershed[index] = index + 1 if receiver < 0 else watershed[receiver]
 
     return (np.array(runoff, dtype=local_runoff.dtype).reshape(downstream.shape),
-            np.array(watershed, dtype=np.intp).reshape(downstream.shape))
+            np.array(watershed, dtype=np.intp).reshape(downstream.shape), np.array(order, dtype=np.intp))
 
 
 def classify_ocean(terrain: Terrain) -> NDArray[np.bool_]:
@@ -161,7 +163,8 @@ def classify_ocean(terrain: Terrain) -> NDArray[np.bool_]:
 
 def calculate_hydrology(terrain: Terrain, sea_level: float, config: HydrologyConfig, *,
                         cell_area: float = 1.0, ocean: NDArray | None = None,
-                        runoff: NDArray | None = None) -> Hydrology:
+                        runoff: NDArray | None = None, estimate_moisture: bool = True,
+                        spacing: tuple[float, float] = (1.0, 1.0)) -> Hydrology:
     edge = _perimeter(terrain.elevation.shape)
     if ocean is None:
         ocean = classify_ocean(terrain)
@@ -173,8 +176,8 @@ def calculate_hydrology(terrain: Terrain, sea_level: float, config: HydrologyCon
         local_runoff = np.where(ocean, 0.0, runoff).astype(np.float64, copy=False)
     surface = np.where(ocean, sea_level, terrain.elevation)
     conditioned = _priority_flood(surface, edge | ocean)
-    downstream = _drainage(conditioned, ocean, edge)
-    accumulation, watershed = _accumulate(downstream, local_runoff)
+    downstream = _drainage(conditioned, ocean, edge, spacing)
+    accumulation, watershed, order = _accumulate(downstream, local_runoff)
 
     depth = conditioned - terrain.elevation
     basins, basin_count = ndimage.label(~ocean & (depth > 0), structure=CONNECTIVITY)
@@ -189,16 +192,23 @@ def calculate_hydrology(terrain: Terrain, sea_level: float, config: HydrologyCon
     if config.scale_river_threshold and cell_area > 1:
         # A sub-cell reference area would otherwise classify almost the entire coarse map as channels.
         threshold = max(2.0, threshold)
-    river = ~ocean & ~wet & (accumulation >= threshold)
+    channel = ~ocean & (accumulation >= threshold)
+    river = channel & ~wet
 
-    freshwater = wet | river
+    moisture = (freshwater_moisture(terrain, ocean, wet | river, config, spacing)
+                if estimate_moisture else np.zeros_like(depth))
+    return Hydrology(ocean, conditioned, downstream, accumulation, lake_id, lake_depth,
+                     river, watershed, moisture, threshold, local_runoff, order, channel)
+
+
+def freshwater_moisture(terrain: Terrain, ocean: NDArray, freshwater: NDArray,
+                        config: HydrologyConfig, spacing: tuple[float, float] = (1.0, 1.0)) -> NDArray:
     retention = 1 / (1 + terrain.slope / config.moisture_slope_scale)
     proximity = 0.0
     if freshwater.any():
-        distance = ndimage.distance_transform_edt(~freshwater)
+        distance = ndimage.distance_transform_edt(~freshwater, sampling=spacing)
         proximity = np.exp(-distance / config.moisture_distance)
     moisture = np.where(freshwater, 1.0, (0.12 + 0.88 * proximity) * retention)
     moisture[ocean] = 0.0
 
-    return Hydrology(ocean, conditioned, downstream, accumulation, lake_id, lake_depth,
-                     river, watershed, moisture, threshold, local_runoff)
+    return moisture

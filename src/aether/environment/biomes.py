@@ -36,7 +36,6 @@ def classify_biomes(terrain: Terrain, water: Hydrology, climate: Climate, soil: 
     temp = climate.temperature
     aridity = climate.rainfall / (climate.evaporation + 0.8) * (0.8 + 0.2 * soil.fertility)
     wetness = 0.58 * water.soil_moisture + 0.42 * climate.moisture
-    slope = terrain.slope * np.sqrt(terrain.slope.size) / 512
 
     # Order is precedence: water, thermal extremes, wet ground, then moisture bands.
     conditions = (
@@ -44,7 +43,7 @@ def classify_biomes(terrain: Terrain, water: Hydrology, climate: Climate, soil: 
         temp <= config.ice_temperature,
         (terrain.elevation - sea_level >= config.alpine_height) & (temp <= config.alpine_temperature),
         temp <= config.tundra_temperature,
-        (wetness >= config.wetland_moisture) & (slope <= config.wetland_slope),
+        (wetness >= config.wetland_moisture) & (terrain.slope <= config.wetland_slope),
         aridity < config.desert_aridity, aridity < config.semi_arid_limit,
         aridity < config.grassland_aridity,
         temp >= config.tropical_temperature, temp <= config.boreal_temperature,

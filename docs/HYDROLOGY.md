@@ -1,5 +1,7 @@
 # Static hydrology in v0.1.3
 
+This page records the original drainage model. Current world generation adds a water balance over the same terrain-derived network. See [Environmental engine refinement](ENVIRONMENT_REFINEMENT.md).
+
 `generate_world()` constructs `Terrain` and `Hydrology` together. The terrain generator still produces its original elevation and slope independently. Hydrology derives a conditioned drainage surface from it. The viewer reads both results and has no role in routing runoff.
 
 ## From elevation to water

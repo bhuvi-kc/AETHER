@@ -1,4 +1,22 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from aether.organisms.genome import Genome, G0
+from aether.organisms.phenotype import Phenotype, express_genome
+
+
+@dataclass(slots=True)
+class Activity:
+    """Regulatory memory, explorer state and last biological substep observations."""
+    active: bool = False
+    event: int = 0
+    remaining: float = 0.0
+    throttle: float = 0.0
+    turn: float = 0.0
+    blocked: bool = False
+    speed: float = 0.0
+    conversion: float = 0.0
+    passive_release: float = 0.0
+    active_release: float = 0.0
+    death: str = ""
 
 
 @dataclass(slots=True)
@@ -26,6 +44,14 @@ class ProtoCell:
 
     # Lifetime
     age: float = 0.0
+
+    # Genetics
+    genome: Genome = G0
+    activity: Activity = field(default_factory=Activity)
+
+    @property
+    def phenotype(self) -> Phenotype:
+        return express_genome(self.genome)
 
     @property
     def is_alive(self) -> bool:

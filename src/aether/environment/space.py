@@ -9,12 +9,26 @@ class Space:
 
     def __post_init__(self) -> None:
         if not all(
-            isfinite(v) and v > 0
+            type(v) in (int, float) and 0.001 <= v <= 1_000_000 and isfinite(v)
             for v in (self.width, self.height)
         ):
             raise ValueError(
-                "World dimensions must be finite and positive"
+                "Physical world dimensions must be finite and between 0.001 and 1000000 SU"
             )
+
+    def contains(self, x: float, y: float) -> bool:
+        return 0 <= x < self.width and 0 <= y < self.height
+
+    def grid_spacing(self, shape: tuple[int, int]) -> tuple[float, float]:
+        """Return (row spacing, column spacing) in simulation units."""
+        rows, columns = shape
+        if rows < 1 or columns < 1:
+            raise ValueError("Grid dimensions must be positive")
+        return self.height / rows, self.width / columns
+
+    def cell_area(self, shape: tuple[int, int]) -> float:
+        dy, dx = self.grid_spacing(shape)
+        return dy * dx
 
     def grid_index(
         self,
@@ -23,12 +37,13 @@ class Space:
         shape: tuple[int, int]
     ) -> tuple[int, int]:
 
-        if not (0 <= x < self.width and 0 <= y < self.height):
+        if not self.contains(x, y):
             raise ValueError("Position outside world boundaries")
 
         rows, columns = shape
 
-        row = int(y / self.height * rows)
-        column = int(x / self.width * columns)
+        self.grid_spacing(shape)
+        row = min(rows - 1, int(y / self.height * rows))
+        column = min(columns - 1, int(x / self.width * columns))
 
         return row, column

@@ -5,7 +5,7 @@ from math import isfinite
 
 
 def in_range(name: str, value: float, low: float, high: float) -> None:
-    if type(value) not in (int, float) or not isfinite(value) or not low <= value <= high:
+    if type(value) not in (int, float) or not low <= value <= high or not isfinite(value):
         raise ValueError(f"{name} must be a finite number from {low} to {high}")
 
 
@@ -21,7 +21,7 @@ class ClimateConfig:
     baseline_precipitation: float = 2.7
     orographic_strength: float = 1.3
     evaporation_rate: float = 3.4
-    runoff_mode: str = "uniform"
+    runoff_mode: str = "climate"
 
     def __post_init__(self) -> None:
         for name, low, high in (
@@ -43,7 +43,7 @@ class ResourceConfig:
     carrying_capacity: float = 100.0
     initial_stock: float = 0.35
     regeneration_rate: float = 0.45
-    diffusion_rate: float = 0.14
+    diffusion_rate: float = 0.035
     moisture_response: float = 0.75
 
     def __post_init__(self) -> None:

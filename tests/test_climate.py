@@ -57,11 +57,12 @@ def test_climate_is_deterministic_and_finite_on_rectangular_and_extreme_worlds(s
 
 def test_weighted_runoff_conserves_local_inputs_and_preserves_drainage():
     cfg = WorldConfig(width=117, height=81)
-    uniform = generate_world(cfg).hydrology
-    weighted = generate_world(replace(cfg, climate=ClimateConfig(runoff_mode="climate"))).hydrology
+    uniform = generate_world(replace(cfg, climate=ClimateConfig(runoff_mode="uniform"))).hydrology
+    weighted = generate_world(cfg).hydrology
     np.testing.assert_array_equal(weighted.downstream, uniform.downstream)
     np.testing.assert_array_equal(weighted.lake_id, uniform.lake_id)
     assert weighted.local_runoff[~weighted.ocean].std() > 0
+    assert uniform.local_runoff[~uniform.ocean].min() == 1
     assert weighted.accumulation[weighted.downstream < 0].sum() == pytest.approx(weighted.local_runoff.sum())
     dry = generate_world(replace(cfg, climate=ClimateConfig(runoff_mode="climate", baseline_precipitation=0))).hydrology
     assert not dry.accumulation.any() and not dry.river.any()
